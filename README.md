@@ -28,12 +28,16 @@ Start a new session afterwards so the skill and commands load.
 
 ### `dograh` plugin
 
-Helps you **set up, run, and troubleshoot** a self-hosted Dograh deployment.
+Helps you **set up, run, and troubleshoot** a self-hosted Dograh deployment — and once
+it's up, work with Dograh through its **MCP server** (publish/archive/duplicate
+workflows, manage knowledge-base documents, search the node-type catalog).
 
 - **Skill `dograh-setup`** — triggers when you ask to install, run, develop on, or
   debug Dograh. It orients first (your OS, what's installed, deploy-vs-develop,
   fresh-vs-reuse services), then reads and drives Dograh's own setup scripts and docs
-  rather than hard-coding steps — so it stays current as Dograh changes.
+  rather than hard-coding steps — so it stays current as Dograh changes. Includes a
+  **Working with the Dograh MCP** section covering the workflow lifecycle,
+  knowledge-base, and node-search MCP tools with example prompts.
 - **Script `doctor.sh`** — one-shot diagnosis of a deployment: prerequisites,
   container/service state, ports, the `/api/v1/health` endpoint, the UI, and
   `.env` sanity. Prints `[OK] / [WARN] / [FAIL]` with remediation hints and a
@@ -64,11 +68,27 @@ Use $dograh:dograh-setup to recover a half-finished setup without deleting volum
 /dograh-doctor the UI loads but calls have no local WebRTC audio
 ```
 
+### Working through the Dograh MCP
+
+Once the MCP server is connected (see the [MCP docs](https://docs.dograh.com/integrations/mcp)
+for the endpoint and API key), your agent can drive the workspace directly:
+
+```text
+Publish the draft of my *Lead Qualifier* workflow.
+Archive the *Old Support Bot* workflow.
+Duplicate *Lead Qualifier* as *Lead Qualifier - Copy*.
+Upload a PDF called *product_manual.pdf* to the knowledge base.
+Delete the document *old_faq.pdf* from the knowledge base.
+Search for node types related to *webhook*.
+```
+
 ## Scope
 
-v1 covers **setup and troubleshooting** — deploying Dograh (local or remote, with Docker
-or your own existing services) and the developer setup paths, plus diagnosing a broken
-stack. Telephony configuration and call load-testing are planned for later versions.
+v1 covers **setup, troubleshooting, and MCP authoring** — deploying Dograh (local or
+remote, with Docker or your own existing services), the developer setup paths,
+diagnosing a broken stack, and once running, driving Dograh through its MCP server
+(workflow lifecycle, knowledge-base documents, node-type search). Telephony
+configuration and call load-testing are planned for later versions.
 
 ## Links
 

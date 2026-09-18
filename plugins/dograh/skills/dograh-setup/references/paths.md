@@ -54,7 +54,10 @@ already has the services → reuse.
 
 ## After setup & beyond
 
-Connecting the Dograh MCP, configuring inference providers, upgrading, scaling, a custom
-domain — each has its own docs page. Find it from the `llms.txt` index and read that one
-page. Don't re-run the initial setup script to "fix" or upgrade an existing install — the
-docs point to the proper update path.
+Connecting the Dograh MCP and working through it (workflow lifecycle, knowledge-base
+documents, node-type search) is covered in the skill's
+[Working with the Dograh MCP](#working-with-the-dograh-mcp) section; configuring
+inference providers, upgrading, scaling, and a custom domain each have their own docs
+page. Find it from the `llms.txt` index and read that one page. Don't re-run the initial
+setup script to "fix" or upgrade an existing install — the docs point to the proper
+update path.

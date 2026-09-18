@@ -10,8 +10,8 @@ description: >-
   and the developer paths (devcontainer, host-managed). It orients first —
   detects your OS and what's installed, asks deploy-vs-develop — then drives
   Dograh's own scripts and docs instead of hard-coding steps. Trigger on "set up
-  dograh", "install dograh", "dograh dev setup", "dograh won't start", or
-  "dograh health check failing".
+  dograh", "install dograh", "dograh dev setup", "dograh won't start", "dograh
+  health check failing", or "use the dograh mcp".
 ---
 
 # Dograh: set up, develop & troubleshoot
@@ -104,6 +104,72 @@ actually wants:
 - **Start the stack yourself, detached** (background it / use the detached form) so a
   foreground `up` can't block you. Then verify with `doctor.sh` instead of tailing logs.
 
+## Working with the Dograh MCP
+
+Once Dograh is running (or while developing on it), the user's agent can drive the
+workspace directly through the **Dograh MCP server** — no UI needed. Connect it first:
+the [MCP docs page](https://docs.dograh.com/integrations/mcp) gives the endpoint
+(`/api/v1/mcp/`), the API key, and the client config for Codex, Claude Code, Claude
+Desktop, Cursor, or any MCP client. After it's connected, the tools below are what you
+have, grouped by what they do. The MCP docs page is the authoritative reference for
+parameters and responses — and per this skill's core principle, prefer what the client's
+`tools/list` shows over anything memorized here.
+
+### Workflow lifecycle
+
+Edits are saved as drafts; these tools take a workflow through the rest of its lifecycle:
+
+- **`publish_workflow_draft(workflow_id)`** — after editing, promote the draft to live.
+  This is the gate where the draft must pass full validation (an incomplete draft is
+  rejected with `validation_failed` and a list of failing rules).
+- **`archive_workflow(workflow_id)`** — retire a workflow: it stops routing new calls
+  but stays visible under `list_workflows(status="archived")` and can still be duplicated.
+- **`duplicate_workflow(workflow_id, new_name)`** — fork a workflow (definition,
+  configurations, and triggers) as a template; trigger paths are regenerated so the copy
+  never conflicts with the source.
+
+```text
+Publish the draft of my *Lead Qualifier* workflow.
+Archive the *Old Support Bot* workflow.
+Duplicate *Lead Qualifier* as *Lead Qualifier - Copy*.
+```
+
+### Knowledge base management
+
+File bytes can't travel through MCP tool calls, so document ingest is a two-step flow:
+
+1. **`upload_document(filename, mime_type)`** — returns a presigned PUT `upload_url`
+   (valid 30 minutes, up to 100 MB) plus a `document_uuid` / `s3_key` pair.
+2. Have the file's bytes PUT to `upload_url`, then **`process_document(document_uuid,
+   filename, s3_key)`** — records the document (status `pending`) and starts chunking and
+   embedding in the background.
+
+**`list_documents()`** shows processing status (`pending` → `processing` → `completed` /
+`failed`); **`delete_document(document_uuid)`** soft-deletes a document and its chunks.
+
+```text
+Upload a PDF called *product_manual.pdf* to the knowledge base.
+How do I upload a document to Dograh? Walk me through the steps.
+Delete the document *old_faq.pdf* from the knowledge base.
+```
+
+### Node-type search
+
+Three tools cover different discovery needs:
+
+- **`search_node_types(query, limit)`** — keyword search across name, display name,
+  category, and description (ranked). Use it when you know roughly what you're looking
+  for ("webhook", "llm") but not the exact node name.
+- **`list_node_types()`** — the full catalog with one-line summaries; use it to browse.
+- **`get_node_type(name)`** — one node type's detailed authoring schema. **Always call
+  this before writing code that sets fields on a node type you haven't used.**
+
+```text
+Search for node types related to *webhook*.
+Search for node types that support *LLM* integration.
+What node types can I use for *database* operations?
+```
+
 ## Diagnose
 
 Read `references/debug.md` — a *method*, not a lookup table. It tells you what to inspect
@@ -148,8 +214,10 @@ send a short note back so the skill improves:
 - **Docs** — `https://docs.dograh.com`; use `…/llms.txt` (a small index) to find the one
   page you need, then fetch just that page. The environment-variables page is the
   authoritative config list.
-- **After setup** — the docs' MCP page (connect the Dograh MCP for agent authoring) and
-  the inference-providers page (add LLM/STT/TTS keys so an agent can actually talk).
+- **After setup** — [Working with the Dograh MCP](#working-with-the-dograh-mcp) below
+  (workflow lifecycle, knowledge-base documents, node-type search), the docs' MCP page
+  (connect the Dograh MCP for agent authoring), and the inference-providers page (add
+  LLM/STT/TTS keys so an agent can actually talk).
 
 ## Reference map
 

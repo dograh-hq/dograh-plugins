@@ -37,7 +37,9 @@ Helps you **set up, run, and troubleshoot** a self-hosted Dograh deployment.
 - **Script `doctor.sh`** — one-shot diagnosis of a deployment: prerequisites,
   container/service state, ports, the `/api/v1/health` endpoint, the UI, and
   `.env` sanity. Prints `[OK] / [WARN] / [FAIL]` with remediation hints and a
-  non-zero exit code when something is wrong.
+  non-zero exit code when something is wrong. In a dev checkout that ships
+  `scripts/dev.py`, it hands over to that script's own read-only `doctor`, which knows
+  the checkout's real ports, worktree, and container runtime (Docker or Podman).
 - **Commands (Claude Code)** — `/dograh-setup` and `/dograh-doctor` as explicit entry points. Codex uses the `dograh-setup` skill and starter prompts instead.
 
 ## Example prompts

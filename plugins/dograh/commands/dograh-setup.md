@@ -14,7 +14,8 @@ Requested target (may be empty): $ARGUMENTS
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/dograh-setup/scripts/doctor.sh"`
 3. **Pick the path and read its source** — `references/paths.md` says which doc/script to
    read. Read each setup script before running it, run it non-interactively with the
-   answers preset as env vars, and start the stack detached.
+   answers preset as env vars, and start the stack detached. The default dev path's
+   script never prompts, so run it as the Setup page says.
 4. **Verify** by re-running `doctor.sh` until it's green before telling the user it's ready.
 
 When anything fails, don't guess — read the logs and follow the method in

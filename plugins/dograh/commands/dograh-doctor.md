@@ -5,8 +5,9 @@ argument-hint: "[path to deployment dir] (optional)"
 
 Diagnose the Dograh deployment. Target directory, if given (otherwise the current one): $ARGUMENTS
 
-1. Run the read-only diagnostic (add `--dir <path>` if a directory was given, or
-   `--mode dev` for a contributor/native setup):
+1. Run the read-only diagnostic. Add `--dir <path>` if a directory was given, or
+   `--mode dev` for a contributor/native setup. A checkout with the repo's dev script is
+   detected on its own, and the script diagnoses itself:
    `bash "${CLAUDE_PLUGIN_ROOT}/skills/dograh-setup/scripts/doctor.sh"`
 2. Read the `[OK] / [WARN] / [FAIL]` report and start with the first `[FAIL]`.
 3. Follow the method in the **dograh-setup** skill's `references/debug.md` — read the

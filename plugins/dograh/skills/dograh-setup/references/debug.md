@@ -48,7 +48,11 @@ After each change, re-run `doctor.sh` (or re-check by hand) before making the ne
   in the **cloud** firewall (not just the host), or TURN not actually in the media path.
   The deployment docs describe the relay-only diagnostic toggle to prove it.
 - **Dev confusion:** the app runs natively on dev ports and won't appear in
-  `docker compose ps`; check the native processes and the dev infra compose separately.
+  `docker compose ps`. Check the native processes and the dev infra compose separately.
+  With the repo's dev script, every git worktree has its own ports and database on one
+  shared set of containers, and ports move when the defaults are busy. Ask the script's
+  status command for the real ones, and read its per-process logs. Don't assume the
+  defaults.
 
 ## Safe resets (least → most destructive)
 

@@ -10,8 +10,9 @@ points you at the right source.
 Deploy (run it) ── Local ── normal ........... local quick-start
    or            │        └ no call audio .... local + TURN
 Develop (code) ──┤        Remote server ...... remote (HTTPS — run ON the server)
-                 └ Containerized .............. devcontainer
-                   Native ...................... host-managed
+                 └ Default (any editor/agent) . the repo's dev script
+                   VS Code devcontainer ....... devcontainer (optional)
+                   Step by step / reuse ....... manual setup
 ```
 
 Ask which branch when it isn't obvious, and settle **fresh vs reuse** for the backing
@@ -27,16 +28,27 @@ confirmation first.
   command, the right script, the start command, the access URL, and — for remote — the
   firewall ports. Remote is HTTPS served on the box: run setup *and every check* on the
   server, not your laptop.
-- **Develop** (devcontainer / host-managed) → the **contributor setup docs**. Both need a
-  git checkout of the user's fork first; the devcontainer path is containerized, the
-  host-managed path runs the app natively with its backing services in Docker (or
-  external).
+- **Develop** → the **contributor setup docs**. Every path needs a git checkout of the
+  user's fork first.
+  - **Default:** the Setup page's one-script path. The app runs natively and only the
+    backing services run in Docker or Podman. It works in any editor, agent, or git
+    worktree, and gives each worktree its own database and ports. It never prompts. It
+    has its own read-only diagnose and status commands, which report the real ports and
+    the dev login. Use those instead of assuming ports. The repo's `AGENTS.md` ("Dev
+    environment") lists its commands.
+  - **Devcontainer** (VS Code, needs Docker with BuildKit) or **manual setup** (native
+    Windows, or reusing the user's own Postgres, Redis, or S3): the Setup Reference page.
+    The default path always starts its own containers.
+  - **An older checkout without the dev script:** follow the docs that match that
+    checkout's version (the devcontainer or manual steps).
 - **Unsure which script does what** → `scripts/AGENTS.md` in the repo catalogues the
   setup and "start" scripts and how they differ. Read it instead of guessing.
 
 ## Running the scripts (non-interactive)
 
-The setup scripts are interactive, and some run `docker compose up` in the foreground.
+The deploy and manual-setup scripts are interactive, and some run `docker compose up` in
+the foreground. (The default dev path's script never prompts and has its own detached
+start. This section doesn't apply to it.)
 **Read the script before running it** — it's short and tells you its prompts, the env
 vars that bypass them, and whether it starts the stack. Then preset those env vars from
 the user's Step-0 answers, run it with no prompts, and **start the stack detached**

@@ -36,9 +36,11 @@ health, ports, the /api/v1/health endpoint, the UI, and .env sanity.
 
   --dir <path>   Directory holding the compose file (default: current dir, or
                  ./dograh if that is where it lives).
-  --mode <m>     dev | deploy. Default: auto (deploy, unless only a
-                 docker-compose-local.yaml is present). Dev expects the UI on
-                 :3000 and the API possibly running natively (not a container).
+  --mode <m>     dev | deploy. Default: auto. A dev checkout that ships
+                 scripts/dev.py is diagnosed by that script (it knows its own
+                 ports, worktree and container runtime). Otherwise deploy,
+                 unless only a docker-compose-local.yaml is present; dev then
+                 expects the UI on :3000 and the API running natively.
   --no-color     Disable ANSI colors.
 
 POSIX shells only (macOS/Linux/WSL/Git-Bash). For a remote deployment, run it on
@@ -87,6 +89,64 @@ listening() {
 printf "${B}Dograh doctor${NC} — read-only diagnostics\n"
 printf "         POSIX shell only; for a remote deploy, run this ON the server.\n"
 
+if [ -z "$DIR" ]; then
+  if [ -f "docker-compose.yaml" ] || [ -f "docker-compose.yml" ] || [ -f "docker-compose-local.yaml" ]; then
+    DIR="$(pwd)"
+  elif [ -f "dograh/docker-compose.yaml" ]; then
+    DIR="$(pwd)/dograh"
+  else
+    DIR="$(pwd)"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# A dev checkout that ships scripts/dev.py knows its own ports (they move per
+# worktree and when defaults are busy), its worktree's database and its
+# container runtime (Docker or Podman). Hand over to it instead of assuming the
+# default ports and Docker. Its `doctor` and `status` commands are read-only.
+# Auto mode treats the checkout as dev unless it looks like a deploy run from
+# a clone (a root .env and no api/.env).
+DEV_CHECKOUT=0
+if [ -f "$DIR/scripts/dev.py" ]; then
+  if [ "$WANT_MODE" = "dev" ]; then
+    DEV_CHECKOUT=1
+  elif [ -z "$WANT_MODE" ] && { [ -f "$DIR/api/.env" ] || [ ! -f "$DIR/.env" ]; }; then
+    DEV_CHECKOUT=1
+  fi
+fi
+
+if [ "$DEV_CHECKOUT" = 1 ]; then
+  section "Dev checkout (scripts/dev.py)"
+  info "checkout: $DIR"
+  if command -v uv >/dev/null 2>&1; then
+    DEVPY="uv run -q scripts/dev.py"
+  elif command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+    DEVPY="python3 scripts/dev.py"
+    warn "uv not found; running dev.py with python3 (setup and up need uv: https://docs.astral.sh/uv/)"
+  else
+    fail "neither uv nor Python 3.10+ is installed; install uv: https://docs.astral.sh/uv/"
+    exit 2
+  fi
+  (cd "$DIR" && $DEVPY doctor)
+  DOC_RC=$?
+  STATUS_JSON="$(cd "$DIR" && $DEVPY status --json 2>/dev/null)"
+  section "Summary"
+  note "URLs, ports, the dev login and DB/Redis URLs: (cd $DIR && $DEVPY status --json)"
+  note "Logs: (cd $DIR && $DEVPY logs <name> -n 100), or --run <run id> for one call."
+  if [ "$DOC_RC" = 0 ]; then
+    printf "  ${G}All checks passed — Dograh looks healthy.${NC}\n"
+    exit 0
+  fi
+  if printf '%s' "$STATUS_JSON" | grep -q '"running": true' && printf '%s' "$STATUS_JSON" | grep -q '"healthy": false'; then
+    printf "  ${R}Running but not healthy.${NC}\n"
+    note "Read the api log first, then follow references/debug.md."
+    exit 2
+  fi
+  printf "  ${Y}Not fully set up or not running — review the ! lines above.${NC}\n"
+  note "The Setup page in the contributor docs has the two commands that fix most of these."
+  exit 1
+fi
+
 # ---------------------------------------------------------------------------
 section "Host & prerequisites"
 printf "  ${B}[INFO]${NC} OS: %s (%s)\n" "$(uname -s 2>/dev/null || echo unknown)" "$(uname -m 2>/dev/null || echo '?')"
@@ -126,15 +186,6 @@ done
 
 # ---------------------------------------------------------------------------
 section "Deployment"
-if [ -z "$DIR" ]; then
-  if [ -f "docker-compose.yaml" ] || [ -f "docker-compose.yml" ] || [ -f "docker-compose-local.yaml" ]; then
-    DIR="$(pwd)"
-  elif [ -f "dograh/docker-compose.yaml" ]; then
-    DIR="$(pwd)/dograh"
-  else
-    DIR="$(pwd)"
-  fi
-fi
 info "deployment directory: $DIR"
 
 COMPOSE_FILE=""

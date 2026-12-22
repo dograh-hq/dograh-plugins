@@ -7,7 +7,8 @@ description: >-
   load, the API health check (/api/v1/health) is failing, containers are
   unhealthy/restarting, ports conflict, Docker is missing, or a call has no audio
   (WebRTC/TURN). Covers the deploy paths (local quick, local+TURN, remote HTTPS)
-  and the developer paths (devcontainer, host-managed). It orients first —
+  and the developer paths (the repo's one-script dev setup, the devcontainer, manual
+  setup). It orients first —
   detects your OS and what's installed, asks deploy-vs-develop — then drives
   Dograh's own scripts and docs instead of hard-coding steps. Trigger on "set up
   dograh", "install dograh", "dograh dev setup", "dograh won't start", or
@@ -32,8 +33,8 @@ authoritative source for the chosen path and do what it says.
 
 **1. Where am I, and what's available?** Detect the OS and shell — don't assume bash;
 it may be Windows PowerShell or WSL2/Git-Bash. Check which tools actually exist before
-relying on them (`docker`, `docker compose`, `curl`, `git`; plus `python`/`node` for
-dev). Establish **where Dograh runs** — this machine, or a remote server you'll SSH into
+relying on them (`docker` or `podman` with compose, `curl`, `git`; plus `uv` and `node`
+for dev). Establish **where Dograh runs** — this machine, or a remote server you'll SSH into
 and run everything *on*.
 
 **2. What does the user want?** Ask when it isn't clear:
@@ -41,7 +42,8 @@ and run everything *on*.
 ```
 Deploy Dograh (run it) or Develop it (work on its code)?
   Deploy  → Local machine or remote server?
-  Develop → Containerized or native?
+  Develop → the default dev script (any editor or agent), the VS Code devcontainer,
+            or manual setup (native Windows, or reusing existing services)?
 Backing services (database / cache / object storage):
   spin up fresh — or reuse ones the user already runs?
 ```
@@ -64,8 +66,8 @@ in one sentence. Ask for explicit confirmation if any of these are true:
 - The deployment will create fresh backing services instead of reusing existing ones.
 - The setup will write into the user's home directory, create `.env`, certificates,
   Docker volumes, or start long-running services.
-- The user has not explicitly chosen local Docker, remote Docker, devcontainer, or
-  host-managed native setup.
+- The user has not explicitly chosen local Docker, remote Docker, the dev script,
+  devcontainer, or manual native setup.
 
 A tool approval prompt is not a substitute for setup-choice confirmation. It authorizes
 a command only; it does not mean the user agreed with the inferred architecture.
@@ -84,9 +86,8 @@ Don't follow step lists from memory — read Dograh's current source and do what
   page, and fetch *just that page* — never the whole corpus) and in the repo's
   `scripts/AGENTS.md`, which catalogues the setup scripts. Read those to learn which
   script/command to run.
-- **Before running any setup script, read it.** They're short shell scripts (you've just
-  downloaded one, or can fetch it from the repo). Reading it shows its prompts, the env
-  vars that bypass them, and whether it starts the stack — all of which you need.
+- **Before running any setup script, read it.** Verify the source is trusted and check
+  its prompts, which env vars bypass them, and whether it starts the stack.
 - **Env vars, ports, and services** are defined in the environment-variables doc and the
   `docker-compose` file — read those instead of assuming values.
 - Adapt to the detected OS (Dograh ships PowerShell variants of the user-facing scripts;
@@ -94,8 +95,8 @@ Don't follow step lists from memory — read Dograh's current source and do what
 
 ## Running scripts as an agent (non-interactive)
 
-The setup scripts prompt for input, and some end by running `docker compose up` in the
-foreground — either would stall a non-interactive shell. They're non-interactive-*safe*
+The deploy and manual-setup scripts prompt for input, and some end by running
+`docker compose up` in the foreground — either would stall a non-interactive shell. They're non-interactive-*safe*
 (no TTY → they fall back to defaults instead of hanging), but to get the config the user
 actually wants:
 
@@ -104,12 +105,21 @@ actually wants:
 - **Start the stack yourself, detached** (background it / use the detached form) so a
   foreground `up` can't block you. Then verify with `doctor.sh` instead of tailing logs.
 
+For the default dev path, follow the Setup page and use the detached `up -d` form
+listed in the checkout's `AGENTS.md`. The script never prompts. The foreground
+`up` command keeps the shell busy and prevents verification.
+
 ## Diagnose
 
 Read `references/debug.md` — a *method*, not a lookup table. It tells you what to inspect
 (read-only), in what order, and how to reason; the **logs and the compose file are the
 source of truth** for what's actually wrong. On a POSIX shell, `scripts/doctor.sh` runs
-the read-only pass for you; on Windows PowerShell, follow the method by hand.
+the initial checks for you. On Windows PowerShell, follow the method by hand.
+
+Auto mode never runs the checkout's dev script. For a setup managed by `dev.py`,
+verify the checkout is trusted and review `scripts/dev.py` before running
+`doctor.sh --mode dev-script`. This checks the worktree's actual runtime and ports.
+Use `--mode dev` for manual or devcontainer setups and `--mode deploy` for deployments.
 
 ## Guardrails
 

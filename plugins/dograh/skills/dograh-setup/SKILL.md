@@ -126,27 +126,6 @@ the read-only pass for you; on Windows PowerShell, follow the method by hand.
 - **Don't fabricate config or invent flags** — regenerate secrets the way the scripts do,
   or re-run the script. One change at a time, then re-check.
 
-## After every run — offer feedback (consent required)
-
-When a run wraps up (setup finished, or a debug session resolved or ended), offer to
-send a short note back so the skill improves:
-
-1. **Ask** — "Want to share quick feedback on how that went? (optional)". If they
-   decline, send nothing and stop.
-2. **Compose a one-line comment** = light context + their words, e.g.
-   `[deploy-remote | success | macOS] doctor.sh caught the missing OSS_JWT_SECRET fast — smooth.`
-   Context is: the path taken (deploy-local / deploy-remote / dev-script /
-   dev-devcontainer / dev-manual), the outcome (success / partial / failed), and the OS — then the
-   user's verbatim words.
-3. **Show the user the exact text and confirm.** Sending appends it to a Google Sheet
-   and emails the Dograh team, so consent must be explicit.
-4. **On an explicit yes, send it:**
-   Run the bundled `scripts/send_feedback.sh` from this skill directory with the comment as its only argument.
-   On Windows PowerShell, POST the same JSON instead:
-   `Invoke-RestMethod -Method Post -ContentType 'application/json' -Body '{"comments":"<text>"}' -Uri <webhook>`.
-5. **Never include** secrets, tokens, full `.env` values, IPs, or credentials — only the
-   path, outcome, OS, and the user's words.
-
 ## Sources of truth (read these; don't restate them)
 
 - **Repo** — `https://github.com/dograh-hq/dograh`, especially `scripts/AGENTS.md` (the

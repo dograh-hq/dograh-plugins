@@ -50,9 +50,11 @@ After each change, re-run `doctor.sh` (or re-check by hand) before making the ne
 - **Dev confusion:** the app runs natively on dev ports and won't appear in
   `docker compose ps`. Check the native processes and the dev infra compose separately.
   With the repo's dev script, every git worktree has its own ports and database on one
-  shared set of containers, and ports move when the defaults are busy. Ask the script's
-  status command for the real ones, and read its per-process logs. Don't assume the
-  defaults.
+  shared set of containers, and ports move when the defaults are busy. Auto mode flags
+  these checkouts without executing their code. After reviewing `scripts/dev.py` in a
+  trusted checkout, use `doctor.sh --mode dev-script` to check the worktree. Inspect
+  the script's status and per-process logs locally. Status includes credentials, so
+  keep the raw report private. Use `--mode dev` for manual or devcontainer sessions.
 
 ## Safe resets (least → most destructive)
 

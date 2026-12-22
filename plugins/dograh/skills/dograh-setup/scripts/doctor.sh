@@ -6,7 +6,7 @@
 # container/service health, ports, the /api/v1/health endpoint, the UI, and
 # .env sanity. It never starts, stops, or deletes anything.
 #
-# Usage: doctor.sh [--dir <dir>] [--mode dev|deploy] [--no-color]
+# Usage: doctor.sh [--dir <dir>] [--mode dev|dev-script|deploy] [--no-color]
 # Exit:  0 = healthy, 1 = warnings only, 2 = failures.
 #
 # POSIX shells only (macOS / Linux / WSL2 / Git-Bash). On native Windows
@@ -29,18 +29,18 @@ DEV=0
 
 usage() {
   cat <<'USAGE'
-Usage: doctor.sh [--dir <dir>] [--mode dev|deploy] [--no-color]
+Usage: doctor.sh [--dir <dir>] [--mode dev|dev-script|deploy] [--no-color]
 
 Read-only diagnosis of a Dograh deployment: prerequisites, container/service
 health, ports, the /api/v1/health endpoint, the UI, and .env sanity.
 
   --dir <path>   Directory holding the compose file (default: current dir, or
                  ./dograh if that is where it lives).
-  --mode <m>     dev | deploy. Default: auto. A dev checkout that ships
-                 scripts/dev.py is diagnosed by that script (it knows its own
-                 ports, worktree and container runtime). Otherwise deploy,
-                 unless only a docker-compose-local.yaml is present; dev then
-                 expects the UI on :3000 and the API running natively.
+  --mode <m>     Default: detect the setup without running checkout scripts.
+                 dev         Manual or devcontainer (API :8000, UI :3000).
+                 dev-script  Run scripts/dev.py doctor and status --json.
+                             Only use in a trusted checkout after review.
+                 deploy      Check the deployed stack.
   --no-color     Disable ANSI colors.
 
 POSIX shells only (macOS/Linux/WSL/Git-Bash). For a remote deployment, run it on
@@ -86,7 +86,7 @@ listening() {
   return 1
 }
 
-printf "${B}Dograh doctor${NC} — read-only diagnostics\n"
+printf "%bDograh doctor%b — read-only diagnostics\n" "$B" "$NC"
 printf "         POSIX shell only; for a remote deploy, run this ON the server.\n"
 
 if [ -z "$DIR" ]; then
@@ -100,51 +100,84 @@ if [ -z "$DIR" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# A dev checkout that ships scripts/dev.py knows its own ports (they move per
-# worktree and when defaults are busy), its worktree's database and its
-# container runtime (Docker or Podman). Hand over to it instead of assuming the
-# default ports and Docker. Its `doctor` and `status` commands are read-only.
-# Auto mode treats the checkout as dev unless it looks like a deploy run from
-# a clone (a root .env and no api/.env).
-DEV_CHECKOUT=0
-if [ -f "$DIR/scripts/dev.py" ]; then
-  if [ "$WANT_MODE" = "dev" ]; then
-    DEV_CHECKOUT=1
-  elif [ -z "$WANT_MODE" ] && { [ -f "$DIR/api/.env" ] || [ ! -f "$DIR/.env" ]; }; then
-    DEV_CHECKOUT=1
+# All current checkouts ship dev.py, including manual and devcontainer setups.
+# Its setup writes the slug and its supervisor writes the state file. Neither
+# marker authorizes executing checkout code or probing another worktree's ports.
+if [ -z "$WANT_MODE" ] && [ -f "$DIR/scripts/dev.py" ] && [ -f "$DIR/docker-compose-local.yaml" ]; then
+  if [ -f "$DIR/run/dev/state.json" ] || {
+    [ -f "$DIR/api/.env" ] && grep -q '^DOGRAH_WORKTREE_SLUG=.' "$DIR/api/.env"
+  }; then
+    warn "Detected a dev.py setup. Worktree health has not been checked."
+    note "After reviewing scripts/dev.py in a trusted checkout, re-run with --mode dev-script."
+    note "For a manual or devcontainer session, use --mode dev."
+    exit 1
+  elif [ ! -f "$DIR/.env" ] && [ ! -f "$DIR/api/.env" ]; then
+    warn "No deployment or development environment found in $DIR."
+    note "See the contributor Setup page or choose a deployment path in references/paths.md."
+    exit 1
+  elif [ ! -f "$DIR/.env" ]; then
+    WANT_MODE=dev
   fi
 fi
 
-if [ "$DEV_CHECKOUT" = 1 ]; then
+if [ "$WANT_MODE" = "dev-script" ]; then
   section "Dev checkout (scripts/dev.py)"
   info "checkout: $DIR"
+  if ! CDPATH='' cd -- "$DIR" || [ ! -f scripts/dev.py ]; then
+    fail "Cannot find scripts/dev.py in $DIR"
+    exit 2
+  fi
+  if [ "$USE_COLOR" = "no" ]; then export NO_COLOR=1; fi
+  PYTHON=(python3)
   if command -v uv >/dev/null 2>&1; then
-    DEVPY="uv run -q scripts/dev.py"
-  elif command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
-    DEVPY="python3 scripts/dev.py"
+    DEVPY=(uv run -q scripts/dev.py)
+    if ! command -v python3 >/dev/null 2>&1; then PYTHON=(uv run -q --no-project python); fi
+  elif command -v python3 >/dev/null 2>&1 && python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+    DEVPY=(python3 scripts/dev.py)
     warn "uv not found; running dev.py with python3 (setup and up need uv: https://docs.astral.sh/uv/)"
   else
     fail "neither uv nor Python 3.10+ is installed; install uv: https://docs.astral.sh/uv/"
     exit 2
   fi
-  (cd "$DIR" && $DEVPY doctor)
+  "${DEVPY[@]}" doctor
   DOC_RC=$?
-  STATUS_JSON="$(cd "$DIR" && $DEVPY status --json 2>/dev/null)"
   section "Summary"
-  note "URLs, ports, the dev login and DB/Redis URLs: (cd $DIR && $DEVPY status --json)"
-  note "Logs: (cd $DIR && $DEVPY logs <name> -n 100), or --run <run id> for one call."
-  if [ "$DOC_RC" = 0 ]; then
-    printf "  ${G}All checks passed — Dograh looks healthy.${NC}\n"
-    exit 0
-  fi
-  if printf '%s' "$STATUS_JSON" | grep -q '"running": true' && printf '%s' "$STATUS_JSON" | grep -q '"healthy": false'; then
-    printf "  ${R}Running but not healthy.${NC}\n"
-    note "Read the api log first, then follow references/debug.md."
+  # doctor skips runtime checks for stopped apps. status also checks the
+  # UI and workers. Keep its login and connection strings out of the report.
+  if ! STATE=$("${DEVPY[@]}" status --json | "${PYTHON[@]}" -I -c '
+import json, sys
+try:
+    status = json.load(sys.stdin)
+    running, healthy = status["running"], status["healthy"]
+except (ValueError, KeyError, TypeError):
+    sys.exit(1)
+if type(running) is not bool or type(healthy) is not bool or (healthy and not running):
+    sys.exit(1)
+print("stopped" if not running else "healthy" if healthy else "unhealthy")
+'); then
+    fail "Could not read a valid dev.py status --json report."
     exit 2
   fi
-  printf "  ${Y}Not fully set up or not running — review the ! lines above.${NC}\n"
-  note "The Setup page in the contributor docs has the two commands that fix most of these."
-  exit 1
+  if [ "$STATE" = "unhealthy" ]; then
+    fail "Running but not healthy."
+    note "Check the process list with ${DEVPY[*]} status --json and read the failing process's logs."
+    exit 2
+  elif [ "$DOC_RC" -gt 1 ]; then
+    fail "dev.py doctor exited with code $DOC_RC."
+    exit 2
+  elif [ "$STATE" = "stopped" ]; then
+    warn "Dograh is not running in this checkout."
+    note "See the contributor Setup page for how to start it detached."
+    exit 1
+  elif [ "$STATE" != "healthy" ]; then
+    fail "Could not determine the worktree's health."
+    exit 2
+  elif [ "$DOC_RC" != 0 ] || [ "$WARNS" -gt 0 ]; then
+    warn "The app is running. Review the diagnostic warnings above."
+    exit 1
+  fi
+  ok "All checks passed — Dograh looks healthy."
+  exit 0
 fi
 
 # ---------------------------------------------------------------------------
@@ -424,6 +457,6 @@ elif [ "$WARNS" -gt 0 ]; then
   note "Likely healthy or mid-setup — review the [WARN] lines."
   exit 1
 else
-  printf "  ${G}All checks passed — Dograh looks healthy.${NC}\n"
+  printf "  %bAll checks passed — Dograh looks healthy.%b\n" "$G" "$NC"
   exit 0
 fi

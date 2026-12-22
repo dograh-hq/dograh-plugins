@@ -86,9 +86,8 @@ Don't follow step lists from memory — read Dograh's current source and do what
   page, and fetch *just that page* — never the whole corpus) and in the repo's
   `scripts/AGENTS.md`, which catalogues the setup scripts. Read those to learn which
   script/command to run.
-- **Before running any setup script, read it.** They're short shell scripts (you've just
-  downloaded one, or can fetch it from the repo). Reading it shows its prompts, the env
-  vars that bypass them, and whether it starts the stack — all of which you need.
+- **Before running any setup script, read it.** Verify the source is trusted and check
+  its prompts, which env vars bypass them, and whether it starts the stack.
 - **Env vars, ports, and services** are defined in the environment-variables doc and the
   `docker-compose` file — read those instead of assuming values.
 - Adapt to the detected OS (Dograh ships PowerShell variants of the user-facing scripts;
@@ -106,16 +105,21 @@ actually wants:
 - **Start the stack yourself, detached** (background it / use the detached form) so a
   foreground `up` can't block you. Then verify with `doctor.sh` instead of tailing logs.
 
-The default dev path is the exception. Its script never prompts and has a detached form,
-so read the Setup page and run it as written. In a checkout that has it, `doctor.sh`
-hands over to the script's own diagnose command.
+For the default dev path, follow the Setup page and use the detached `up -d` form
+listed in the checkout's `AGENTS.md`. The script never prompts. The foreground
+`up` command keeps the shell busy and prevents verification.
 
 ## Diagnose
 
 Read `references/debug.md` — a *method*, not a lookup table. It tells you what to inspect
 (read-only), in what order, and how to reason; the **logs and the compose file are the
 source of truth** for what's actually wrong. On a POSIX shell, `scripts/doctor.sh` runs
-the read-only pass for you; on Windows PowerShell, follow the method by hand.
+the initial checks for you. On Windows PowerShell, follow the method by hand.
+
+Auto mode never runs the checkout's dev script. For a setup managed by `dev.py`,
+verify the checkout is trusted and review `scripts/dev.py` before running
+`doctor.sh --mode dev-script`. This checks the worktree's actual runtime and ports.
+Use `--mode dev` for manual or devcontainer setups and `--mode deploy` for deployments.
 
 ## Guardrails
 

@@ -33,12 +33,13 @@ confirmation first.
   - **Default:** the Setup page's one-script path. The app runs natively and only the
     backing services run in Docker or Podman. It works in any editor, agent, or git
     worktree, and gives each worktree its own database and ports. It never prompts. It
-    has its own read-only diagnose and status commands, which report the real ports and
-    the dev login. Use those instead of assuming ports. The repo's `AGENTS.md` ("Dev
-    environment") lists its commands.
+    has its own doctor and status commands. Read the repo's `AGENTS.md` ("Dev
+    environment") for the detached start (`up -d`) and the status command. Review
+    `scripts/dev.py` in the trusted checkout first. Verify with `doctor.sh --mode dev-script`.
   - **Devcontainer** (VS Code, needs Docker with BuildKit) or **manual setup** (native
     Windows, or reusing the user's own Postgres, Redis, or S3): the Setup Reference page.
-    The default path always starts its own containers.
+    Use `doctor.sh --mode dev` for these paths on a POSIX shell. The default path
+    always starts its own containers.
   - **An older checkout without the dev script:** follow the docs that match that
     checkout's version (the devcontainer or manual steps).
 - **Unsure which script does what** → `scripts/AGENTS.md` in the repo catalogues the
